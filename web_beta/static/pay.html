@@ -1,0 +1,34 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagamento (teste)</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",sans-serif;background:#08111F;color:#fff;display:flex;justify-content:center;padding:20px}
+.c{width:100%;max-width:440px;background:#071C33;border:1px solid #17324D;border-radius:18px;padding:24px;text-align:center}
+img{height:70px}button{width:100%;padding:16px;border:0;border-radius:12px;font:800 18px "Segoe UI",sans-serif;margin-top:10px;cursor:pointer}
+.a{background:#00D084;color:#03111F}.r{background:#FF4D4D;color:#fff}.o{background:#FF8402;color:#03111F}.g{background:transparent;color:#8DD4FF;border:2px solid #17324D}button:disabled{opacity:.4;cursor:default}
+.m{padding:14px;border-radius:12px;font-weight:700;margin-top:14px}.ok{background:#087A4F}.er{background:#D92D20}small,.lb{color:#8DD4FF}li{text-align:left;margin:4px 0}
+.lb{display:block;text-align:left;margin:14px 0 6px;font-size:14px}.f{width:100%;padding:14px;border-radius:12px;border:0;background:#fff;color:#17324D;font-size:20px;text-align:center}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.kp button{margin:0;padding:14px 0;background:#0D253F;color:#fff;border:2px solid rgba(0,115,213,.7);font-size:24px}.kp button:active{background:#102748}
+.row{display:flex;gap:10px}.row button{flex:1}a.b{display:block;text-decoration:none;padding:16px;border-radius:12px;font-weight:800;margin-top:10px}</style></head><body><div class="c">
+<img src="/logo.png" alt=""><h2 id="h">Pagamento (simulado)</h2><small>Ambiente de teste - nenhuma cobrança real</small>
+<div id="v">Carregando...</div></div><script>
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const id=location.pathname.split("/").pop(),R=n=>"R$ "+n.toFixed(2).replace(".",","),V=document.getElementById("v");
+const T={APPROVED:["Pagamento aprovado! Volte ao terminal.","ok"],REFUSED:["Pagamento recusado.","er"],EXPIRED:["Este QR Code expirou.","er"],FAILED:["Falha no pagamento.","er"]};
+const MN={PIX:"PIX",DEBITO:"Cartão de débito",CREDITO:"Cartão de crédito"};
+let P=null,view="main",digits="",err="",busy=false,res=null;
+async function g(u,body){const r=await fetch(u,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const j=await r.json();if(!r.ok&&!j.error)j.error="Erro";return j}
+const mask=d=>{d=d.slice(0,11);if(!d)return"";let o="("+d.slice(0,2);if(d.length>2)o+=") "+d.slice(2,d.length>10?7:6);if(d.length>(d.length>10?7:6))o+="-"+d.slice(d.length>10?7:6);return o};
+function items(p){return"<ul>"+p.items.map(i=>`<li>${i.qty}x ${esc(i.nome)} - ${R(i.preco*i.qty)}</li>`).join("")+"</ul>"}
+function draw(p){if(p)P=p;p=P;if(p.error){V.innerHTML='<div class="m er">Pagamento não encontrado</div>';return}
+document.getElementById("h").textContent="Pagamento "+MN[p.method]+" (simulado)";
+if(p.status=="PENDING"){V.innerHTML=`${items(p)}<p>Valor da compra: <b>${R(p.total)}</b><br>Cobrado neste teste: <b>R$ 0,00</b></p><button class="a" data-a="approve">EFETUAR PAGAMENTO</button><button class="r" data-a="reject">RECUSAR PAGAMENTO</button>`;return}
+if(p.status!="APPROVED"){const t=T[p.status];V.innerHTML=`${items(p)}<div class="m ${t[1]}">${p.status=="FAILED"&&p.reason?esc(p.reason):t[0]}</div>`;return}
+if(view=="form"){V.innerHTML=`<h3 style="margin:16px 0 0">ENVIAR COMPROVANTE</h3><span class="lb">Número com DDD</span><input class="f" id="ph" readonly inputmode="none" placeholder="(99) 99999-9999" value="${mask(digits)}"><div class="kp">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join("")}<button data-k="C" style="font-size:16px">LIMPAR</button><button data-k="0">0</button><button data-k="B">⌫</button></div>${err?`<div class="m er">${esc(err)}</div>`:""}<div class="row"><button class="g" data-a="back" ${busy?"disabled":""}>VOLTAR</button><button class="o" data-a="send" ${busy?"disabled":""}>${busy?"ENVIANDO...":"ENVIAR"}</button></div>`;return}
+if(view=="done"){V.innerHTML=`${items(p)}<div class="m ok">${res.status=="JA_ENVIADO"?"COMPROVANTE JÁ ENVIADO":res.status=="LINK"?"COMPROVANTE PRONTO":"COMPROVANTE ENVIADO"}</div>`+(res.status=="LINK"?`<p>Toque abaixo para abrir o WhatsApp com o comprovante pronto e envie a mensagem.</p><a class="b o" href="${esc(res.url)}" target="_blank" rel="noopener">ABRIR WHATSAPP E ENVIAR</a>`:`<p>Enviamos o comprovante para o seu WhatsApp.</p>`);return}
+V.innerHTML=`${items(p)}<div class="m ok">Pagamento aprovado! Volte ao terminal.</div><button class="o" data-a="form">ENVIAR COMPROVANTE NO WHATSAPP</button>`}
+async function send(){err="";if(digits.length<10){err="Digite o número com DDD.";return draw()}
+busy=true;draw();const r=await g(`/api/payment/${id}/receipt`,{phone:digits});busy=false;
+if(r.error){err=r.error;draw()}else{res=r;view="done";draw()}}
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-a],[data-k]");if(!t)return;
+if(t.dataset.k){const k=t.dataset.k;if(k=="B")digits=digits.slice(0,-1);else if(k=="C")digits="";else if(digits.length<11)digits+=k;err="";return draw()}
+const a=t.dataset.a;if(a=="approve"||a=="reject")return draw(await g(`/api/payment/${id}/${a}`,{}));
+if(a=="form"){view="form";err="";draw()}else if(a=="back"){view="main";draw()}else if(a=="send")send()});
+g("/api/payment/"+id).then(draw);</script></body></html>
