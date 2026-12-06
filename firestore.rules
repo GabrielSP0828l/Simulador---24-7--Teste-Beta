@@ -1,0 +1,9 @@
+rules_version = '2';
+// Ambiente de TESTE: qualquer pessoa com o link pode ler/gravar produtos e pagamentos.
+// Nao guarde dados reais aqui. Apague o projeto quando o beta acabar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /products/{id} { allow read, write: if true; }
+    match /payments/{id} { allow read, create, update: if true; allow delete: if false; }
+  }
+}

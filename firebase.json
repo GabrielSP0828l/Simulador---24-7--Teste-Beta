@@ -1,0 +1,8 @@
+{
+  "hosting": {
+    "public": "public",
+    "ignore": ["firebase.json", "**/.*"],
+    "rewrites": [{ "source": "/pay/**", "destination": "/pay.html" }]
+  },
+  "firestore": { "rules": "firestore.rules" }
+}
