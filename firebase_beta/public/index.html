@@ -26,7 +26,15 @@ aside h2{margin:0;padding:16px;font-size:14px;letter-spacing:1px;color:var(--t2)
 .spin{width:48px;height:48px;border:6px solid var(--or);border-right-color:var(--bl);border-radius:50%;animation:r 1s linear infinite;margin:0 auto}@keyframes r{to{transform:rotate(360deg)}}
 .qty{display:flex;align-items:center;gap:8px}.qb{width:44px;height:44px;border-radius:12px;border:2px solid var(--bl);background:var(--se);color:#fff;font-size:26px;font-weight:700;line-height:1;cursor:pointer}.qb:hover{border-color:var(--orl)}.qb:active{background:var(--sh)}.qb:disabled{opacity:.35;cursor:default;border-color:var(--b)}
 .tag{font-size:12px;color:var(--mut);text-align:center;margin-top:10px}a{color:var(--t2)}
-@media(max-width:820px){body{flex-direction:column;height:auto}aside{width:100%;max-height:230px}.title,.clock{font-size:36px}}
+@media(max-width:820px){html,body{height:auto;min-height:100%}body{flex-direction:column}
+aside{width:100%;border-right:0;border-bottom:1px solid var(--b)}aside h2{padding:10px 14px 4px;font-size:13px}aside small{display:none}
+#list{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:4px 12px 12px;-webkit-overflow-scrolling:touch}
+.prod{flex:0 0 160px;margin:0;flex-direction:column;align-items:flex-start;gap:4px}.prod .pr{font-size:15px}
+#app{padding:12px;overflow:visible}.card{padding:20px 16px}.center{min-height:0;gap:12px}
+.logo{height:130px}.sub{font-size:16px;letter-spacing:3px}.title,.clock{font-size:34px}.btn{font-size:18px;min-height:56px}
+.hdr h1{font-size:20px}.grid{grid-template-columns:1fr;overflow:visible}.item b{font-size:18px}.item .pr{font-size:20px}
+.foot .a{flex-basis:100%;min-width:0;margin-left:0}.foot .a .btn{font-size:16px;min-height:52px;padding:0 8px}.foot .a .btn:first-child,.foot .a .btn.pri{flex:1}
+.foot .v{font-size:32px}.pm .btn{min-height:68px;font-size:20px}.state{padding:24px 16px}.state h1{font-size:30px}.qr img{width:min(240px,70vw);height:min(240px,70vw)}}
 </style><script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script></head><body>
 <aside><h2>PRODUTOS DE TESTE</h2><small>Fonte: <span id="src">...</span>. Toque para simular a leitura (bip).</small><div id="list"></div></aside>
 <div id="app"></div>
