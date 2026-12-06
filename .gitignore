@@ -28,3 +28,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 temp_checkout.png
+
+.env
+.firebase/
