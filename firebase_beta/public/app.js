@@ -8,6 +8,12 @@ const DEMO = [["Água 500ml", 3.5, 20], ["Refrigerante Lata", 5.9, 15], ["Chocol
   ["Salgadinho", 7.0, 10], ["Suco Caixinha", 4.5, 18], ["Barra de Cereal", 3.9, 25]];
 const demoDocs = () => DEMO.map(([nome, preco, q], i) => ({ id: "demo" + i, nome, preco, estoque: q, estoqueInicial: q, categoria: "Demo" }));
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16)).replace(/-/g, "");
+const withTimeout = (p, ms = 10000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("tempo esgotado")), ms))]);
+// Ignora produtos com cadastro invalido (sem nome/preco numerico) para nao derrubar a vitrine inteira.
+function clean(list) {
+  return (list || []).filter(p => p && typeof p.nome === "string" && p.nome.trim() && p.preco !== null && p.preco !== "" && Number.isFinite(Number(p.preco)) && Number(p.preco) >= 0)
+    .map(p => ({ ...p, preco: Number(p.preco), estoque: Math.max(0, Math.floor(Number(p.estoque)) || 0) }));
+}
 const byName = (a, b) => a.nome.localeCompare(b.nome, "pt-BR");
 
 // Regra unica de decisao (igual ao servidor Python): so decide se PENDENTE.
@@ -41,7 +47,7 @@ const SDK = "https://www.gstatic.com/firebasejs/11.0.2/";
 let F, prodReady, prodCache; const payC = {};
 async function fb() {
   if (F) return F;
-  const [a, s] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-firestore.js")]);
+  const [a, s] = await withTimeout(Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-firestore.js")]));
   F = { s, db: s.getFirestore(a.initializeApp(FIREBASE_CONFIG)) }; return F;
 }
 async function seed() {
@@ -57,7 +63,7 @@ const firestore = {
         prodCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort(byName); res();
       }, () => { prodCache = prodCache || []; res(); });
     });
-    await prodReady; return prodCache;
+    await withTimeout(prodReady); return prodCache;
   },
   async getPayment(id) {
     const { s, db } = await fb();
@@ -65,7 +71,7 @@ const firestore = {
       s.onSnapshot(s.doc(db, "payments", id), snap => { payC[id].v = snap.exists() ? { id, ...snap.data() } : null; res(); },
         () => { payC[id].v = null; res(); });
     }) };
-    await payC[id].ready; return payC[id].v;
+    await withTimeout(payC[id].ready); return payC[id].v;
   },
   async createPayment(pay) { const { s, db } = await fb(); const { id, ...d } = pay; await s.setDoc(s.doc(db, "payments", id), d); },
   async decide(id, ok) {
@@ -110,11 +116,11 @@ function normPhone(v) {
 export async function api(url, body) {
   const path = url.split("?")[0], seg = path.split("/").filter(Boolean);
   if (path === "/api/products") {
-    const ps = await A.products();
+    const ps = clean(await A.products());
     return { source: useFb ? "firebase" : "local", products: ps.map(p => ({ ...p, qtd: p.estoqueInicial ?? p.estoque })) };
   }
   if (path === "/api/checkout") {
-    const prods = await A.products(), byId = Object.fromEntries(prods.map(p => [p.id, p])), lines = []; let cents = 0;
+    const prods = clean(await A.products()), byId = Object.fromEntries(prods.map(p => [p.id, p])), lines = []; let cents = 0;
     const method = String((body && body.method) || "PIX").toUpperCase();
     if (!METHODS.includes(method)) throw new Error("Forma de pagamento invalida");
     for (const it of (body && body.items) || []) {
@@ -143,6 +149,10 @@ export async function api(url, body) {
 }
 
 export function qrImg(text) {
-  const q = window.qrcode(0, "M"); q.addData(text); q.make();
-  return `<img src="${q.createDataURL(6, 0)}" alt="QR Code" style="image-rendering:pixelated">`;
+  try {
+    const q = window.qrcode(0, "M"); q.addData(text); q.make();
+    return `<img src="${q.createDataURL(6, 0)}" alt="QR Code" style="image-rendering:pixelated">`;
+  } catch (e) {
+    return `<div style="width:240px;max-width:70vw;padding:16px;color:#17324D;font-weight:700;text-align:center">QR Code indisponível no momento. Use o link abaixo para pagar.</div>`;
+  }
 }

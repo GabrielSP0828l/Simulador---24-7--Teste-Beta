@@ -25,6 +25,7 @@ aside h2{margin:0;padding:16px;font-size:14px;letter-spacing:1px;color:var(--t2)
 .ok{background:var(--ok)}.er{background:var(--er)}.qr{background:#fff;padding:12px;border-radius:12px;display:inline-block;align-self:center}.qr img{width:240px;height:240px;display:block}
 .spin{width:48px;height:48px;border:6px solid var(--or);border-right-color:var(--bl);border-radius:50%;animation:r 1s linear infinite;margin:0 auto}@keyframes r{to{transform:rotate(360deg)}}
 .qty{display:flex;align-items:center;gap:8px}.qb{width:44px;height:44px;border-radius:12px;border:2px solid var(--bl);background:var(--se);color:#fff;font-size:26px;font-weight:700;line-height:1;cursor:pointer}.qb:hover{border-color:var(--orl)}.qb:active{background:var(--sh)}.qb:disabled{opacity:.35;cursor:default;border-color:var(--b)}
+body.busy #app{pointer-events:none;opacity:.55}body.busy::after{content:"";position:fixed;top:50%;left:50%;width:44px;height:44px;margin:-22px;border:6px solid var(--or);border-right-color:var(--bl);border-radius:50%;animation:r 1s linear infinite;z-index:9}
 .tag{font-size:12px;color:var(--mut);text-align:center;margin-top:10px}a{color:var(--t2)}
 @media(max-width:820px){html,body{height:auto;min-height:100%}body{flex-direction:column}
 aside{width:100%;border-right:0;border-bottom:1px solid var(--b)}aside h2{padding:10px 14px 4px;font-size:13px}aside small{display:none}
@@ -37,10 +38,11 @@ aside{width:100%;border-right:0;border-bottom:1px solid var(--b)}aside h2{paddin
 .foot .v{font-size:32px}.pm .btn{min-height:68px;font-size:20px}.state{padding:24px 16px}.state h1{font-size:30px}.qr img{width:min(240px,70vw);height:min(240px,70vw)}}
 </style><script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script></head><body>
 <aside><h2>PRODUTOS DE TESTE</h2><small>Fonte: <span id="src">...</span>. Toque para simular a leitura (bip).</small><div id="list"></div></aside>
-<div id="app"></div>
+<div id="app"><div class="empty">Carregando...</div></div>
+<script>window.__ok=false;setTimeout(function(){if(!window.__ok){document.getElementById("app").innerHTML='<div class="state er"><h1>TERMINAL INDISPONÍVEL</h1><div>Não foi possível carregar o terminal. Verifique a internet e tente novamente.</div><button class="btn" onclick="location.reload()">TENTAR NOVAMENTE</button></div>'}},12000)</script>
 <script type="module">
 import {api,qrImg} from "/app.js";
-let P=[],C={},pay=null,timer=null,back=null,screen="welcome";
+let P=[],C={},pay=null,timer=null,back=null,screen="welcome",busy=false;
 const $=s=>document.querySelector(s),R=n=>"R$ "+n.toFixed(2).replace(".",","),E=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MN={PIX:"PIX",DEBITO:"CARTÃO DE DÉBITO",CREDITO:"CARTÃO DE CRÉDITO"};
 const total=()=>Object.keys(C).reduce((t,id)=>{const p=P.find(x=>x.id==id);return t+(p?Math.round(p.preco*100)*C[id]:0)},0)/100;
@@ -49,6 +51,8 @@ async function load(){const d=await api("/api/products");P=d.products;$("#src").
 $("#list").innerHTML=P.map(p=>`<div class="prod ${p.estoque<1?'off':''}" data-add="${E(p.id)}"><div>${E(p.nome)}<br><small>Estoque: ${p.estoque}</small></div><span class="pr">${R(p.preco)}</span></div>`).join("")}
 function add(id){if(screen!="welcome"&&screen!="cart")return;const p=P.find(x=>x.id==id);if(!p||(C[id]||0)>=p.estoque)return;C[id]=(C[id]||0)+1;go2("cart")}
 function go2(s){screen=s;render()}
+function fatal(){clearInterval(timer);screen="error";window.__ok=true;$("#app").innerHTML=`<div class="state er"><h1>TERMINAL INDISPONÍVEL</h1><div>Não foi possível conectar ao serviço. Verifique a internet e tente novamente.</div><button class="btn" data-a="retry">TENTAR NOVAMENTE</button></div>`}
+async function guard(fn){if(busy)return;busy=true;document.body.classList.add("busy");try{await fn()}finally{busy=false;document.body.classList.remove("busy")}}
 function hdr(t){return`<div class="hdr"><img src="/logo.png" alt=""><h1>${t}</h1></div>`}
 function lines(){return Object.keys(C).map(id=>{const p=P.find(x=>x.id==id);return`<div class="item"><b>${E(p.nome)}</b><div class="irow"><span class="pill">Qtd: ${C[id]}</span><span class="pr">${R(p.preco*C[id])}</span></div></div>`}).join("")}
 function foot(a){return`<div class="foot"><div><div class="t">TOTAL</div><div class="v">${R(total())}</div></div><div class="a">${a}</div></div>`}
@@ -61,13 +65,13 @@ else if(screen=="pay"){const m=pay.method,pix=m=="PIX";a.innerHTML=`<div class="
 else if(screen=="ok")a.innerHTML=`<div class="state ok"><h1>PAGAMENTO APROVADO</h1><div class="sub" style="color:#fff">TOTAL ${R(pay.total)} · ${MN[pay.method]}</div><div>Obrigado! Estoque atualizado.</div><button class="btn" data-a="newbuy">NOVA COMPRA</button></div>`,back=setTimeout(()=>act("newbuy"),12000);
 else if(screen=="fail"){const m={REFUSED:"PAGAMENTO RECUSADO",EXPIRED:"PAGAMENTO EXPIRADO",FAILED:"PAGAMENTO NÃO CONCLUÍDO"}[pay.status];a.innerHTML=`<div class="state er"><h1>${m}</h1><div>${E(pay.reason||"O carrinho foi preservado. Tente novamente.")}</div><button class="btn" data-a="tomethod">TENTAR NOVAMENTE</button><button class="btn" data-a="cancel">CANCELAR COMPRA</button></div>`}}
 function tick(){const c=$("#clock");if(c)c.textContent=new Date().toLocaleTimeString("pt-BR",{hour12:false})}
-async function start(m){try{pay=await api("/api/checkout",{items:Object.keys(C).map(id=>({id,qty:C[id]})),method:m});go2("pay");timer=setInterval(poll,1500)}catch(e){alert(e.message);await load();go2("cart")}}
-async function poll(){try{const p=await api("/api/payment/"+pay.id);pay=p;if(p.status=="PENDING")return;clearInterval(timer);await load();go2(p.status=="APPROVED"?"ok":"fail")}catch(e){}}
+async function start(m){try{pay=await api("/api/checkout",{items:Object.keys(C).map(id=>({id,qty:C[id]})),method:m});go2("pay");timer=setInterval(poll,1500)}catch(e){alert(e.message);try{await load()}catch(x){}go2("cart")}}
+async function poll(){try{const p=await api("/api/payment/"+pay.id);if(screen!="pay"||!pay||pay.id!=p.id)return;pay=p;if(p.status=="PENDING")return;clearInterval(timer);await load();go2(p.status=="APPROVED"?"ok":"fail")}catch(e){}}
 async function act(a){if(a=="start")go2("cart");else if(a=="cancel"){C={};go2("welcome")}else if(a=="finish")go2("confirm");else if(a=="tocart")go2("cart");else if(a=="tomethod")go2("method");
-else if(a=="cancelpay"){clearInterval(timer);try{await api("/api/payment/"+pay.id+"/reject",{})}catch(e){}go2("method")}
+else if(a=="cancelpay"){clearInterval(timer);let r=null;try{r=await api("/api/payment/"+pay.id+"/reject",{})}catch(e){}if(r&&r.status=="APPROVED"){pay=r;try{await load()}catch(e){}go2("ok")}else go2("method")}else if(a=="retry")location.reload()
 else if(a=="newbuy"){C={};pay=null;await load();go2("welcome")}
 else if(a=="reset"&&confirm("Reiniciar estoque e vendas de teste?")){await api("/api/reset",{});C={};await load();go2("welcome")}}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-add],[data-a],[data-m],[data-rm],[data-inc],[data-dec]");if(!t)return;if(t.dataset.a=="reset")e.preventDefault();
-if(t.dataset.add)add(t.dataset.add);else if(t.dataset.m)start(t.dataset.m);else if(t.dataset.rm){delete C[t.dataset.rm];go2("cart")}else if(t.dataset.inc){add(t.dataset.inc)}else if(t.dataset.dec){const k=t.dataset.dec;if(--C[k]<=0)delete C[k];go2("cart")}else act(t.dataset.a)});
-setInterval(tick,1000);setInterval(()=>{if(screen=="welcome"||screen=="cart")load()},10000);load().then(render);
+guard(async()=>{if(t.dataset.add)add(t.dataset.add);else if(t.dataset.m)await start(t.dataset.m);else if(t.dataset.rm){delete C[t.dataset.rm];go2("cart")}else if(t.dataset.inc){add(t.dataset.inc)}else if(t.dataset.dec){const k=t.dataset.dec;if(--C[k]<=0)delete C[k];go2("cart")}else await act(t.dataset.a)})});
+setInterval(tick,1000);setInterval(()=>{if(screen=="welcome"||screen=="cart")load().catch(()=>{})},10000);load().then(()=>{window.__ok=true;render()}).catch(fatal);
 </script></body></html>

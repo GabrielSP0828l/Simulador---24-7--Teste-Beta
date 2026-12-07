@@ -14,11 +14,11 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const id=location.pathname.split("/").pop(),R=n=>"R$ "+n.toFixed(2).replace(".",","),V=document.getElementById("v");
 const T={APPROVED:["Pagamento aprovado! Volte ao terminal.","ok"],REFUSED:["Pagamento recusado.","er"],EXPIRED:["Este QR Code expirou.","er"],FAILED:["Falha no pagamento.","er"]};
 const MN={PIX:"PIX",DEBITO:"Cartão de débito",CREDITO:"Cartão de crédito"};
-let P=null,view="main",digits="",err="",busy=false,res=null;
+let busyP=false,P=null,view="main",digits="",err="",busy=false,res=null;
 async function g(u,body){try{return await api(u,body)}catch(e){return {error:e.message}}}
 const mask=d=>{d=d.slice(0,11);if(!d)return"";let o="("+d.slice(0,2);if(d.length>2)o+=") "+d.slice(2,d.length>10?7:6);if(d.length>(d.length>10?7:6))o+="-"+d.slice(d.length>10?7:6);return o};
 function items(p){return"<ul>"+p.items.map(i=>`<li>${i.qty}x ${esc(i.nome)} - ${R(i.preco*i.qty)}</li>`).join("")+"</ul>"}
-function draw(p){if(p)P=p;p=P;if(p.error){V.innerHTML='<div class="m er">Pagamento não encontrado</div>';return}
+function draw(p){if(p)P=p;p=P;if(p.error){V.innerHTML=p.error=="nao encontrado"?'<div class="m er">Pagamento não encontrado</div>':'<div class="m er">Não foi possível conectar ao serviço. Verifique a internet e tente novamente.</div><button class="o" data-a="retry">TENTAR NOVAMENTE</button>';return}
 document.getElementById("h").textContent="Pagamento "+MN[p.method]+" (simulado)";
 if(p.status=="PENDING"){V.innerHTML=`${items(p)}<p>Valor da compra: <b>${R(p.total)}</b><br>Cobrado neste teste: <b>R$ 0,00</b></p><button class="a" data-a="approve">EFETUAR PAGAMENTO</button><button class="r" data-a="reject">RECUSAR PAGAMENTO</button>`;return}
 if(p.status!="APPROVED"){const t=T[p.status];V.innerHTML=`${items(p)}<div class="m ${t[1]}">${p.status=="FAILED"&&p.reason?esc(p.reason):t[0]}</div>`;return}
@@ -30,6 +30,6 @@ busy=true;draw();const r=await g(`/api/payment/${id}/receipt`,{phone:digits});bu
 if(r.error){err=r.error;draw()}else{res=r;view="done";draw()}}
 document.addEventListener("click",async e=>{const t=e.target.closest("[data-a],[data-k]");if(!t)return;
 if(t.dataset.k){const k=t.dataset.k;if(k=="B")digits=digits.slice(0,-1);else if(k=="C")digits="";else if(digits.length<11)digits+=k;err="";return draw()}
-const a=t.dataset.a;if(a=="approve"||a=="reject")return draw(await g(`/api/payment/${id}/${a}`,{}));
+const a=t.dataset.a;if(a=="retry")return location.reload();if(a=="approve"||a=="reject"){if(busyP)return;busyP=true;document.body.style.opacity=".6";try{draw(await g(`/api/payment/${id}/${a}`,{}))}finally{busyP=false;document.body.style.opacity=""}return}
 if(a=="form"){view="form";err="";draw()}else if(a=="back"){view="main";draw()}else if(a=="send")send()});
 g("/api/payment/"+id).then(draw);</script></body></html>
